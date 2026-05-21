@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VCP Scanner">
+<title>VCP Scanner</title>
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='%2306090f'/><text y='70' font-size='60' fill='%2300e87a'>▶</text></svg>">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#06090f;color:#b8c4d0;font-family:'IBM Plex Mono',monospace;font-size:12px;overscroll-behavior:none}
+body{padding:14px 14px 80px;overflow-y:auto}
+::-webkit-scrollbar{display:none}
+
+/* Header */
+.hdr{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1px solid #1a2332;padding-bottom:12px;margin-bottom:14px}
+.title{color:#00e87a;font-size:16px;font-weight:700;letter-spacing:2px}
+.sub{color:#4a5868;font-size:8px;margin-top:3px;letter-spacing:.5px}
+.btn-scan{background:#00e87a22;color:#00e87a;border:1px solid #00e87a;border-radius:6px;padding:10px 16px;font-family:inherit;font-size:11px;font-weight:700;cursor:pointer;letter-spacing:1px;transition:all .2s;-webkit-appearance:none;min-width:100px}
+.btn-scan.stop{background:#f0406022;color:#f04060;border-color:#f04060}
+.btn-scan:active{opacity:.7}
+
+/* Stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.stat{background:#0c1018;border:1px solid #1a2332;border-radius:6px;padding:8px 10px}
+.stat-lbl{color:#4a5868;font-size:8px;letter-spacing:.5px;margin-bottom:3px}
+.stat-val{font-weight:700;font-size:20px}
+
+/* Progress */
+.prog{margin-bottom:12px;display:none}
+.prog.show{display:block}
+.prog-bar{height:3px;background:#0f1923;border-radius:2px;overflow:hidden;margin-bottom:4px}
+.prog-fill{height:100%;background:#00e87a;border-radius:2px;transition:width .3s;box-shadow:0 0 8px #00e87a88}
+.prog-txt{color:#4a5868;font-size:9px;display:flex;justify-content:space-between}
+
+/* Ticker editor */
+.ticker-panel{border:1px solid #1a2332;border-radius:6px;overflow:hidden;margin-bottom:14px}
+.ticker-header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:#080d14;cursor:pointer}
+.ticker-header span:first-child{color:#f0c040;font-size:10px}
+.ticker-header span:last-child{color:#4a5868;font-size:10px}
+.ticker-body{padding:12px;background:#0c1018;border-top:1px solid #1a2332;display:none}
+.ticker-body.open{display:block}
+textarea{width:100%;background:#080d14;border:1px solid #1a2332;border-radius:4px;padding:10px;color:#e2eaf2;font-family:inherit;font-size:11px;resize:vertical;outline:none;-webkit-appearance:none}
+.btn-apply{background:#00e87a22;color:#00e87a;border:1px solid #00e87a;border-radius:4px;padding:8px 16px;font-family:inherit;font-size:10px;font-weight:700;cursor:pointer;margin-top:8px;margin-right:6px}
+.btn-reset{background:transparent;color:#4a5868;border:1px solid #1a2332;border-radius:4px;padding:8px 12px;font-family:inherit;font-size:10px;cursor:pointer;margin-top:8px}
+
+/* Chips */
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:14px;padding:10px;background:#080d14;border:1px solid #0f1923;border-radius:6px;max-height:120px;overflow-y:auto}
+.chip{display:inline-flex;align-items:center;gap:2px;border:1px solid #0f1923;border-radius:3px;padding:2px 6px;font-size:9px;color:#4a5868;transition:all .15s;cursor:pointer}
+.chip.done-green{border-color:#00e87a;color:#00e87a;background:#00e87a18}
+.chip.done-yellow{border-color:#f0c040;color:#f0c040;background:#f0c04018}
+.chip.done-red{border-color:#f04060;color:#f04060;background:#f0406010}
+.chip.done-err{border-color:#4a5868;color:#4a5868}
+
+/* Table */
+.tw{overflow-x:auto;border:1px solid #1a2332;border-radius:6px;margin-bottom:14px;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;min-width:560px}
+th{background:#080d14;color:#4a5868;font-size:8px;letter-spacing:.8px;padding:8px 10px;text-align:left;font-weight:500;border-bottom:1px solid #1a2332;white-space:nowrap;position:sticky;top:0;z-index:1}
+tr.data-row{border-bottom:1px solid #0f1923;cursor:pointer;transition:background .1s}
+tr.data-row:active{background:#0c1018}
+tr.data-row.sel{border-left:2px solid var(--rc,#00e87a);background:#0d1a2a}
+td{padding:7px 10px;white-space:nowrap;font-size:11px}
+.td-sig{font-size:8.5px;font-weight:700}
+.td-tk{font-weight:700;color:#e2eaf2}
+.bz-badge{background:#00e87a;color:#06090f;font-size:7px;font-weight:900;padding:1px 3px;border-radius:2px;margin-left:4px;vertical-align:middle}
+.src-badge{font-size:7px;padding:0 3px;border-radius:2px;margin-left:3px;vertical-align:middle;border:1px solid}
+.sb-wrap{display:flex;align-items:center;gap:5px}
+.sb-bg{width:44px;height:4px;background:#0f1923;border-radius:2px;overflow:hidden;flex-shrink:0}
+.sb-fill{height:100%;border-radius:2px}
+.row-err td{opacity:.4}
+
+/* Detail */
+.det{background:#0c1018;border:1px solid #1a2332;border-radius:6px;padding:14px;margin-bottom:14px;display:none}
+.det.open{display:block}
+.det-hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1a2332;padding-bottom:10px;margin-bottom:12px}
+.det-ticker{font-size:15px;font-weight:700}
+.det-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 16px;margin-bottom:12px}
+@media(min-width:480px){.det-grid{grid-template-columns:repeat(4,1fr)}}
+.di label{color:#4a5868;font-size:8px;display:block;margin-bottom:2px}
+.di span{color:#e2eaf2;font-weight:700;font-size:12px}
+.bdown{background:#080d14;border:1px solid #0f1923;border-radius:4px;padding:10px}
+.bdown-title{color:#4a5868;font-size:8px;letter-spacing:1px;margin-bottom:8px}
+.bi{display:flex;align-items:center;gap:5px;font-size:10px;margin-bottom:5px}
+.bi .pts{font-size:8px;font-weight:700;margin-left:3px}
+.swings-wrap{background:#080d14;border:1px solid #0f1923;border-radius:4px;padding:10px;margin-top:10px}
+.sw-title{color:#4a5868;font-size:8px;letter-spacing:1px;margin-bottom:8px}
+.sw-bars{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.sw-item{display:flex;flex-direction:column;align-items:center;gap:2px}
+.sw-v{font-size:7px}
+.sw-b{width:20px;border-radius:2px;opacity:.85}
+.sw-n{font-size:7px;color:#4a5868}
+.sw-label{font-size:9px;font-weight:700;align-self:center;margin-left:8px}
+
+/* Legend */
+.legend{display:flex;gap:14px;margin-bottom:10px;font-size:8.5px;align-items:center;flex-wrap:wrap}
+.leg{display:flex;align-items:center;gap:4px}
+
+.footer{color:#4a5868;font-size:8px;text-align:center;padding-top:10px;border-top:1px solid #0f1923}
+
+/* Toast for errors */
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0c1018;border:1px solid #f04060;color:#f04060;padding:8px 16px;border-radius:6px;font-size:10px;display:none;z-index:999;white-space:nowrap}
+.toast.show{display:block}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div>
+    <div class="title">▶ VCP SCANNER</div>
+    <div class="sub" id="sub-txt">MINERVINI · O'NEIL · REAL DATA</div>
+  </div>
+  <button class="btn-scan" id="btn-main" onclick="handleScan()">▶ SCAN</button>
+</div>
+
+<div class="stats" id="stats" style="display:none">
+  <div class="stat"><div class="stat-lbl">● BUY</div><div class="stat-val" style="color:#00e87a" id="st-buy">0</div></div>
+  <div class="stat"><div class="stat-lbl">◐ WATCH</div><div class="stat-val" style="color:#f0c040" id="st-watch">0</div></div>
+  <div class="stat"><div class="stat-lbl">○ WEAK</div><div class="stat-val" style="color:#f04060" id="st-weak">0</div></div>
+  <div class="stat"><div class="stat-lbl">✗ ERR</div><div class="stat-val" style="color:#4a5868" id="st-err">0</div></div>
+</div>
+
+<div class="prog" id="prog">
+  <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+  <div class="prog-txt"><span id="prog-pct">0%</span><span id="prog-cnt">0/0</span></div>
+</div>
+
+<div class="ticker-panel">
+  <div class="ticker-header" onclick="toggleEdit()">
+    <span id="ticker-count-lbl">60 ticker caricati</span>
+    <span id="edit-arrow">▼ modifica</span>
+  </div>
+  <div class="ticker-body" id="ticker-body">
+    <textarea id="ticker-input" rows="4" placeholder="NVDA, AAPL, MSFT, TSLA..."></textarea>
+    <button class="btn-apply" onclick="applyTickers()">✓ APPLICA</button>
+    <button class="btn-reset" onclick="resetTickers()">reset default</button>
+  </div>
+</div>
+
+<div class="chips" id="chips"></div>
+<div class="legend" id="legend" style="display:none">
+  <div class="leg"><span style="color:#00e87a">●</span>BUY ≥8</div>
+  <div class="leg"><span style="color:#f0c040">◐</span>WATCH ≥5</div>
+  <div class="leg"><span style="color:#f04060">○</span>WEAK &lt;5</div>
+  <div style="margin-left:auto;color:#4a5868;font-size:8px">tap riga = dettaglio</div>
+</div>
+
+<div class="tw" id="tw" style="display:none">
+<table>
+<thead><tr>
+  <th>SIG</th><th>TICKER</th><th>PRICE</th><th>SCORE</th>
+  <th>C</th><th>N</th><th>V%</th><th>52W</th><th>S2</th>
+</tr></thead>
+<tbody id="tbody"></tbody>
+</table>
+</div>
+
+<div class="det" id="det"></div>
+<div class="footer">NOT FINANCIAL ADVICE · Yahoo Finance data</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Default tickers ────────────────────────────────────────────
+const DEFAULT_TICKERS = [
+  'AFL','ALAB','APLS','ASML','ASND','AU','AVGO','B','BVN','CGAU',
+  'CLS','COCO','CPAY','CRDO','DAVE','ECG','ECO','ERO','EVR','FN',
+  'FRO','FTAI','GRND','HALO','HBM','HL','IAG','INOD','INSW','KGC',
+  'LITE','LLY','LQDA','MNST','MPWR','MRX','MU','NBIX','NEM','NVDA',
+  'OR','PAAS','PUK','RSI','SCCO','SEZL','SIMO','SNDK','STNG','STRL',
+  'STX','TER','TFPM','TGTX','TSM','VCTR','VIK','VIRT','VRT','WDC'
+];
+
+let activeTickers = [...DEFAULT_TICKERS];
+let results = {};
+let scanning = false;
+let stopFlag = false;
+let selectedTicker = null;
+let yfCrumb = null;
+
+document.getElementById('ticker-input').value = DEFAULT_TICKERS.join(', ');
+renderChips();
+
+// ── UI helpers ─────────────────────────────────────────────────
+function showToast(msg, dur=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dur);
+}
+
+function parseTickers(raw) {
+  return [...new Set(raw.toUpperCase().split(/[\s,;\n\t]+/)
+    .map(t => t.replace(/[^A-Z0-9.]/g,''))
+    .filter(t => t.length >= 1 && t.length <= 6))];
+}
+
+function toggleEdit() {
+  if (scanning) return;
+  const body = document.getElementById('ticker-body');
+  const arrow = document.getElementById('edit-arrow');
+  const open = body.classList.toggle('open');
+  arrow.textContent = open ? '▲ chiudi' : '▼ modifica';
+}
+
+function applyTickers() {
+  const parsed = parseTickers(document.getElementById('ticker-input').value);
+  if (!parsed.length) { showToast('Nessun ticker valido'); return; }
+  activeTickers = parsed;
+  document.getElementById('ticker-count-lbl').textContent = `${parsed.length} ticker caricati`;
+  document.getElementById('ticker-body').classList.remove('open');
+  document.getElementById('edit-arrow').textContent = '▼ modifica';
+  results = {};
+  renderChips();
+  document.getElementById('tw').style.display = 'none';
+  document.getElementById('stats').style.display = 'none';
+  document.getElementById('legend').style.display = 'none';
+  document.getElementById('det').classList.remove('open');
+}
+
+function resetTickers() {
+  activeTickers = [...DEFAULT_TICKERS];
+  document.getElementById('ticker-input').value = DEFAULT_TICKERS.join(', ');
+  document.getElementById('ticker-count-lbl').textContent = `${DEFAULT_TICKERS.length} ticker caricati`;
+  applyTickers();
+}
+
+function renderChips() {
+  const el = document.getElementById('chips');
+  el.innerHTML = activeTickers.map(t => {
+    const r = results[t];
+    let cls = '';
+    if (r) {
+      if (r.status === 'error') cls = 'done-err';
+      else if (r.score >= 8)   cls = 'done-green';
+      else if (r.score >= 5)   cls = 'done-yellow';
+      else                      cls = 'done-red';
+    }
+    const icon = r ? (r.status==='error'?'✗':'✓') : '·';
+    return `<span class="chip ${cls}" onclick="selectTicker('${t}')">${icon} ${t}</span>`;
+  }).join('');
+}
+
+function updateStats() {
+  const ok = Object.values(results).filter(r => r.status === 'ok');
+  document.getElementById('st-buy').textContent   = ok.filter(r=>r.score>=8).length;
+  document.getElementById('st-watch').textContent = ok.filter(r=>r.score>=5&&r.score<8).length;
+  document.getElementById('st-weak').textContent  = ok.filter(r=>r.score<5).length;
+  document.getElementById('st-err').textContent   = Object.values(results).filter(r=>r.status==='error').length;
+}
+
+function updateProgress(done) {
+  const n = activeTickers.length;
+  const pct = Math.round((done/n)*100);
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent  = pct + '%';
+  document.getElementById('prog-cnt').textContent  = `${done}/${n}`;
+}
+
+// ── Data fetching ──────────────────────────────────────────────
+
+// Get Yahoo Finance crumb (cookie-based auth)
+async function getYFCrumb() {
+  if (yfCrumb) return yfCrumb;
+  try {
+    const r = await fetch('https://query1.finance.yahoo.com/v1/test/getcrumb', {
+      credentials: 'include', cache: 'no-cache'
+    });
+    if (r.ok) {
+      yfCrumb = await r.text();
+      if (yfCrumb && yfCrumb.length > 0 && !yfCrumb.includes('<')) return yfCrumb;
+    }
+  } catch(e) {}
+  yfCrumb = null;
+  return null;
+}
+
+// Parse Yahoo Finance v8 chart response into arrays
+function parseYFResponse(json) {
+  const res = json?.chart?.result?.[0];
+  if (!res) throw new Error('No result');
+  const quote  = res.indicators.quote[0];
+  const closes = quote.close.map(v => v ?? null).filter(v => v !== null);
+  const highs  = quote.high.map(v => v ?? null).filter(v => v !== null);
+  const lows   = quote.low.map(v => v ?? null).filter(v => v !== null);
+  const vols   = quote.volume.map(v => v ?? 0);
+  // Align lengths
+  const n = Math.min(closes.length, highs.length, lows.length, vols.length);
+  if (n < 30) throw new Error('Insufficient data');
+  return {
+    closes: closes.slice(-252), highs: highs.slice(-252),
+    lows:   lows.slice(-252),   vols:  vols.slice(-252)
+  };
+}
+
+// Method 1: Yahoo Finance direct with crumb
+async function tryYahooDirect(ticker) {
+  const crumb = await getYFCrumb();
+  const crumbParam = crumb ? `&crumb=${encodeURIComponent(crumb)}` : '';
+  const url = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1y&includePrePost=false${crumbParam}`;
+  const r = await fetch(url, { credentials: 'include' });
+  if (!r.ok) throw new Error(`YF1 ${r.status}`);
+  return parseYFResponse(await r.json());
+}
+
+// Method 2: Yahoo Finance via query2 (different server, sometimes works when query1 doesn't)
+async function tryYahooQuery2(ticker) {
+  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1y`;
+  const r = await fetch(url, { mode: 'cors' });
+  if (!r.ok) throw new Error(`YF2 ${r.status}`);
+  return parseYFResponse(await r.json());
+}
+
+// Method 3: Stooq via corsproxy.io
+async function tryStooqProxy(ticker) {
+  const target = `https://stooq.com/q/d/l/?s=${ticker.toLowerCase()}.us&i=d`;
+  const url    = `https://corsproxy.io/?${encodeURIComponent(target)}`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`Stooq ${r.status}`);
+  const text = await r.text();
+  const lines = text.trim().split('\n').slice(1);
+  if (lines.length < 30 || text.includes('No data')) throw new Error('No Stooq data');
+  const closes=[],highs=[],lows=[],vols=[];
+  for (const line of lines) {
+    const c = line.split(',');
+    if (c.length < 5) continue;
+    const h=parseFloat(c[2]),l=parseFloat(c[3]),cl=parseFloat(c[4]),v=parseInt(c[5]||0);
+    if (!isNaN(cl) && cl > 0) { closes.push(cl); highs.push(h); lows.push(l); vols.push(v||0); }
+  }
+  if (closes.length < 30) throw new Error('Stooq insufficient');
+  return { closes, highs, lows, vols };
+}
+
+// Method 4: Yahoo via allorigins.win
+async function tryYahooAllOrigins(ticker) {
+  const target = `https://query1.finance.yahoo.com/v8/finance/chart/${ticker}?interval=1d&range=1y`;
+  const url    = `https://api.allorigins.win/get?url=${encodeURIComponent(target)}`;
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`AllOrigins ${r.status}`);
+  const wrapper = await r.json();
+  return parseYFResponse(JSON.parse(wrapper.contents));
+}
+
+// Master fetch: try all 4 methods in order
+async function fetchOHLCV(ticker) {
+  const methods = [
+    ['YF1', tryYahooDirect],
+    ['YF2', tryYahooQuery2],
+    ['STQ', tryStooqProxy],
+    ['AO',  tryYahooAllOrigins],
+  ];
+  let lastErr = '';
+  for (const [name, fn] of methods) {
+    try {
+      const data = await fn(ticker);
+      return { ...data, source: name };
+    } catch(e) {
+      lastErr = e.message;
+    }
+  }
+  throw new Error(`All sources failed: ${lastErr}`);
+}
+
+// ── VCP Algorithm ──────────────────────────────────────────────
+function sma(arr, n) {
+  if (arr.length < n) return arr.reduce((a,b)=>a+b,0)/arr.length;
+  const sl = arr.slice(-n);
+  return sl.reduce((a,b)=>a+b,0)/n;
+}
+
+function findPivots(highs, lows, w=5) {
+  const ph=[], pl=[];
+  const n = highs.length;
+  for (let i=w; i<n-w; i++) {
+    const wh = highs.slice(i-w,i+w+1);
+    const wl = lows.slice(i-w,i+w+1);
+    if (highs[i] >= Math.max(...wh)) ph.push([i, highs[i]]);
+    if (lows[i]  <= Math.min(...wl)) pl.push([i, lows[i]]);
+  }
+  return [ph, pl];
+}
+
+function buildSeq(ph, pl) {
+  const all = ph.map(([i,p])=>({i,p,t:'H'})).concat(pl.map(([i,p])=>({i,p,t:'L'})));
+  all.sort((a,b)=>a.i-b.i);
+  const seq = [];
+  for (const {i,p,t} of all) {
+    const last = seq[seq.length-1];
+    if (!last || last.t !== t) { seq.push({i,p,t}); }
+    else if ((t==='H'&&p>last.p)||(t==='L'&&p<last.p)) { seq[seq.length-1]={i,p,t}; }
+  }
+  return seq;
+}
+
+function analyzeVCP(ticker, data) {
+  const { closes, highs, lows, vols, source } = data;
+  const n = closes.length;
+  if (n < 60) return { ticker, status:'error', error_msg:'Dati insufficienti' };
+
+  const price   = closes[n-1];
+  const sma50   = sma(closes, 50);
+  const sma200  = sma(closes, 200);
+  const high52w = Math.max(...highs.slice(-252));
+  const low52w  = Math.min(...lows.slice(-252));
+  const vol10d  = vols.slice(-10).reduce((a,b)=>a+b,0)/10;
+  const vol50d  = vols.slice(-50).reduce((a,b)=>a+b,0)/50;
+  const volRatio= vol50d > 0 ? vol10d/vol50d : 1;
+
+  // Last 63 bars (~3 months)
+  const from3m = Math.max(0, n-63);
+  const h3 = highs.slice(from3m), l3 = lows.slice(from3m);
+  const [ph3, pl3] = findPivots(h3, l3, 5);
+  const seq = buildSeq(ph3, pl3);
+  const swings = seq.slice(1).map((s,i)=>Math.abs(s.p-seq[i].p));
+  const contractions = Math.floor(seq.length/2);
+  const narrowing = swings.length>=2 && swings.every((s,i)=>i===0||s<=swings[i-1]*1.05);
+  const pivotHigh = ph3.length ? ph3[ph3.length-1][1] : high52w;
+
+  // Scoring
+  const contr_pts  = contractions>=3?3:contractions>=2?1:0;
+  const narr_pts   = narrowing?2:0;
+  const vol_pts    = volRatio<=0.60?2:volRatio<=0.80?1:0;
+  const stage2     = price>sma50 && sma50>sma200;
+  const stage2_pts = stage2?2:0;
+  const dist       = high52w>0?(high52w-price)/high52w:1;
+  const dist_pts   = dist<=0.25?1:0;
+  const score      = contr_pts+narr_pts+vol_pts+stage2_pts+dist_pts;
+  const buy_zone   = pivotHigh>0 && price>0 && (pivotHigh-price)/pivotHigh<=0.05;
+
+  return {
+    ticker, status:'ok', source,
+    price:       +price.toFixed(2),
+    high52w:     +high52w.toFixed(2),
+    low52w:      +low52w.toFixed(2),
+    sma50:       +sma50.toFixed(2),
+    sma200:      +sma200.toFixed(2),
+    vol10d_m:    +(vol10d/1e6).toFixed(2),
+    vol50d_m:    +(vol50d/1e6).toFixed(2),
+    vol_pct:     Math.round(volRatio*100),
+    contractions, narrowing, pivot_high: +pivotHigh.toFixed(2),
+    swings: swings.slice(-6).map(s=>+s.toFixed(2)),
+    dist_pct: Math.round(dist*100), stage2, buy_zone, score,
+    contr_pts, narr_pts, vol_pts, stage2_pts, dist_pts,
+  };
+}
+
+// ── Scan logic ─────────────────────────────────────────────────
+function sig(s) {
+  if(s>=8) return {lbl:'● BUY',  color:'#00e87a'};
+  if(s>=5) return {lbl:'◐ WATCH',color:'#f0c040'};
+  return           {lbl:'○ WEAK', color:'#f04060'};
+}
+
+async function handleScan() {
+  if (scanning) { stopFlag=true; return; }
+  startScan();
+}
+
+async function startScan() {
+  results = {}; selectedTicker = null; stopFlag = false; scanning = true;
+  yfCrumb = null; // reset crumb each scan
+
+  const btn = document.getElementById('btn-main');
+  btn.textContent = '■ STOP'; btn.classList.add('stop');
+
+  document.getElementById('prog').classList.add('show');
+  document.getElementById('stats').style.display = 'grid';
+  document.getElementById('tw').style.display = 'none';
+  document.getElementById('legend').style.display = 'none';
+  document.getElementById('det').classList.remove('open');
+  document.getElementById('det').innerHTML = '';
+  document.getElementById('tbody').innerHTML = '';
+
+  renderChips();
+  updateProgress(0);
+
+  let done = 0;
+  for (const ticker of activeTickers) {
+    if (stopFlag) break;
+    try {
+      const raw    = await fetchOHLCV(ticker);
+      results[ticker] = analyzeVCP(ticker, raw);
+    } catch(e) {
+      results[ticker] = { ticker, status:'error', error_msg: e.message.slice(0,60), score:0 };
+    }
+    done++;
+    updateProgress(done);
+    updateStats();
+    renderChips();
+    renderTable();
+    await new Promise(r=>setTimeout(r,80)); // small breath between requests
+  }
+
+  scanning = false;
+  btn.textContent = '▶ SCAN'; btn.classList.remove('stop');
+  document.getElementById('legend').style.display = 'flex';
+  document.getElementById('tw').style.display = 'block';
+}
+
+// ── Table rendering ────────────────────────────────────────────
+function renderTable() {
+  const sorted = Object.values(results).sort((a,b) => {
+    if (a.status==='error' && b.status!=='error') return 1;
+    if (b.status==='error' && a.status!=='error') return -1;
+    return (b.score||0)-(a.score||0);
+  });
+
+  document.getElementById('tbody').innerHTML = sorted.map(r => makeRow(r)).join('');
+  document.getElementById('tw').style.display = sorted.length ? 'block' : 'none';
+
+  document.querySelectorAll('tr.data-row').forEach(row => {
+    row.addEventListener('click', () => selectTicker(row.dataset.t));
+  });
+}
+
+function makeRow(r) {
+  if (r.status === 'error') {
+    return `<tr class="data-row row-err" data-t="${r.ticker}">
+      <td class="td-sig" style="color:#4a5868">✗ ERR</td>
+      <td class="td-tk" style="color:#4a5868">${r.ticker}</td>
+      <td colspan="7" style="color:#4a5868;font-size:9px">${r.error_msg||'No data'}</td>
+    </tr>`;
+  }
+  const s   = sig(r.score);
+  const bz  = r.buy_zone ? '<span class="bz-badge">BUY</span>' : '';
+  const srcColor = r.source==='YF1'||r.source==='YF2'?'#3a8fd1':'#f0c040';
+  const src = `<span class="src-badge" style="color:${srcColor};border-color:${srcColor}">${r.source}</span>`;
+  const bar = `<div class="sb-wrap">
+    <div class="sb-bg"><div class="sb-fill" style="width:${r.score*10}%;background:${s.color}"></div></div>
+    <span style="color:${s.color};font-weight:700;min-width:24px">${r.score}</span>
+  </div>`;
+  const v = v=>v?'✓':'✗', vc = v=>v?'#00e87a':'#4a5868';
+  const cp = r.contr_pts, np = r.narr_pts, vp = r.vol_pts, dp = r.dist_pts, s2p = r.stage2_pts;
+  return `<tr class="data-row" data-t="${r.ticker}" style="--rc:${s.color}">
+    <td class="td-sig" style="color:${s.color}">${s.lbl}</td>
+    <td class="td-tk">${r.ticker}${bz}${src}</td>
+    <td>$${r.price}</td>
+    <td>${bar}</td>
+    <td style="color:${vc(cp>0)}">${cp>=3?'≥3':cp>0?'2':'—'}</td>
+    <td style="color:${vc(np>0)}">${v(np>0)}</td>
+    <td style="color:${vc(vp>0)}">${v(vp>0)} ${r.vol_pct}%</td>
+    <td style="color:${vc(dp>0)}">${v(dp>0)} -${r.dist_pct}%</td>
+    <td style="color:${vc(s2p>0)}">${v(s2p>0)}</td>
+  </tr>`;
+}
+
+// ── Detail panel ───────────────────────────────────────────────
+function selectTicker(t) {
+  const r = results[t];
+  if (!r || r.status !== 'ok') return;
+
+  if (selectedTicker === t) {
+    selectedTicker = null;
+    document.querySelectorAll('tr.sel').forEach(r=>r.classList.remove('sel'));
+    document.getElementById('det').classList.remove('open');
+    document.getElementById('det').innerHTML = '';
+    return;
+  }
+  document.querySelectorAll('tr.sel').forEach(r=>r.classList.remove('sel'));
+  selectedTicker = t;
+  const row = document.querySelector(`tr[data-t="${t}"]`);
+  if (row) row.classList.add('sel');
+  renderDetail(r);
+}
+
+function renderDetail(r) {
+  const s = sig(r.score);
+  const det = document.getElementById('det');
+  det.style.setProperty('--rc', s.color);
+
+  const swHtml = r.swings && r.swings.length > 0 ? (() => {
+    const maxSw = Math.max(...r.swings);
+    const bars  = r.swings.map((sw,i) => {
+      const h = Math.max(6, Math.round((sw/maxSw)*40));
+      const tighter = i>0 && sw<r.swings[i-1]*1.06;
+      return `<div class="sw-item">
+        <div class="sw-v" style="color:${tighter?'#00e87a':'#4a5868'}">$${sw}</div>
+        <div class="sw-b" style="height:${h}px;background:${tighter?'#00e87a':'#f04060'}"></div>
+        <div class="sw-n">#${i+1}</div>
+      </div>`;
+    }).join('');
+    return `<div class="swings-wrap">
+      <div class="sw-title">CONTRACTION RANGES</div>
+      <div class="sw-bars">${bars}
+        <div class="sw-label" style="color:${r.narrowing?'#00e87a':'#f04060'}">
+          ${r.narrowing?'✓ NARROW':'✗ NO NARROW'}
+        </div>
+      </div>
+    </div>`;
+  })() : '';
+
+  det.innerHTML = `
+    <div class="det-hdr">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="det-ticker" style="color:${s.color}">${r.ticker}</span>
+        ${r.buy_zone?'<span class="bz-badge">▶ BUY ZONE</span>':''}
+      </div>
+      <span style="color:#4a5868;font-size:9px">SCORE <b style="color:${s.color}">${r.score}/10</b></span>
+    </div>
+    <div class="det-grid">
+      ${[['Price','$'+r.price],['52W High','$'+r.high52w],
+         ['SMA 50','$'+r.sma50],['SMA 200','$'+r.sma200],
+         ['Pivot','$'+r.pivot_high],['52W Low','$'+r.low52w],
+         ['10D Vol',r.vol10d_m+'M'],['50D Vol',r.vol50d_m+'M']
+        ].map(([l,v])=>`<div class="di"><label>${l}</label><span>${v}</span></div>`).join('')}
+    </div>
+    <div class="bdown">
+      <div class="bdown-title">SCORE BREAKDOWN</div>
+      ${[['Contrazioni ≥3',r.contr_pts,3],['Narrowing',r.narr_pts,2],
+         ['Vol Dry-up',r.vol_pts,2],['Stage 2',r.stage2_pts,2],['52W ≤25%',r.dist_pts,1]
+        ].map(([l,p,m])=>{
+          const hit=p>0;
+          return `<div class="bi">
+            <span style="color:${hit?'#00e87a':'#4a5868'}">${hit?'✓':'✗'}</span>
+            <span style="color:${hit?'#b8c4d0':'#4a5868'}">${l}</span>
+            <span class="pts" style="color:${hit?'#00e87a':'#4a5868'}">+${p}/${m}</span>
+          </div>`;
+        }).join('')}
+    </div>
+    ${swHtml}`;
+  det.classList.add('open');
+  setTimeout(()=>det.scrollIntoView({behavior:'smooth',block:'nearest'}),80);
+}
+</script>
+</body>
+</html>
